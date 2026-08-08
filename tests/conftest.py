@@ -2,6 +2,20 @@
 from unittest.mock import Mock, patch
 
 import pytest
+from pytest_homeassistant_custom_component.syrupy import HomeAssistantSnapshotExtension
+
+
+@pytest.fixture
+def snapshot(snapshot):
+    """Pin the HA snapshot extension.
+
+    syrupy's built-in "snapshot" fixture and this plugin's override share a
+    name; which one wins depends on pytest plugin registration order, which
+    isn't stable across environments. Redefining it here in conftest.py
+    forces the HA extension deterministically, since conftest fixtures
+    always take precedence over plugin-provided ones.
+    """
+    return snapshot.use_extension(HomeAssistantSnapshotExtension)
 
 
 @pytest.fixture(autouse=True)
@@ -33,25 +47,3 @@ def remote_fixture():
         inverter.serialnumber = "mock_serial_123"
         inverter_class.return_value = inverter
         yield inverter
-
-
-import sys
-from syrupy.extensions.amber.serializer import AmberDataSerializer
-
-_orig_read_file = AmberDataSerializer.read_file.__func__
-
-
-def _debug_read_file(cls, filepath):
-    import pathlib
-
-    p = pathlib.Path(filepath)
-    result = _orig_read_file(cls, filepath)
-    print(
-        f"DEBUG read_file path={filepath} exists={p.exists()} "
-        f"has_snapshots={result.has_snapshots} names={[s.name for s in result]}",
-        file=sys.stderr,
-    )
-    return result
-
-
-AmberDataSerializer.read_file = classmethod(_debug_read_file)
