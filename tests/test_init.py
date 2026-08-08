@@ -10,12 +10,8 @@ from homeassistant.const import (
 )
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.saj import (
-    DOMAIN,
-    SAJDataUpdateCoordinator,
-    async_setup_entry,
-    async_unload_entry,
-)
+from custom_components.saj import DOMAIN, SAJDataUpdateCoordinator
+from homeassistant.config_entries import ConfigEntryState
 
 
 async def test_setup_and_unload(hass):
@@ -30,12 +26,15 @@ async def test_setup_and_unload(hass):
             CONF_PASSWORD: "admin",
         },
     )
+    config_entry.add_to_hass(hass)
     with patch(
         "custom_components.saj.coordinator._init_pysaj", return_value=AsyncMock()
     ):
-        assert await async_setup_entry(hass, config_entry)
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        assert config_entry.state is ConfigEntryState.LOADED
         inverter = hass.data[DOMAIN][config_entry.entry_id]
         assert isinstance(inverter, SAJDataUpdateCoordinator)
 
-        assert await async_unload_entry(hass, config_entry)
+        assert await hass.config_entries.async_unload(config_entry.entry_id)
+        assert config_entry.state is ConfigEntryState.NOT_LOADED
         assert hass.data[DOMAIN] == {}

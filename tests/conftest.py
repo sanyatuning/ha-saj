@@ -14,9 +14,12 @@ def remote_fixture():
     """Patch the SAJDataUpdateCoordinator."""
 
     with patch(
-        "custom_components.saj.coordinator.SAJDataUpdateCoordinator"
-    ) as inverter_class:
+        "custom_components.saj.config_flow.SAJDataUpdateCoordinator"
+    ) as inverter_class, patch(
+        "custom_components.saj.async_setup_entry", return_value=True
+    ):
         inverter = Mock()
+        inverter.error = None
 
         async def mock_connect():
             if inverter.error:
