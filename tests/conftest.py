@@ -35,19 +35,23 @@ def remote_fixture():
         yield inverter
 
 
-def pytest_collection_finish(session):
-    """Temporary debug: print resolved snapshot dirname info."""
-    import pathlib
-    import pytest_homeassistant_custom_component
+import sys
+from syrupy.extensions.amber.serializer import AmberDataSerializer
 
-    test_file = pathlib.Path(__file__).parent / "test_pysaj.py"
-    snap_dir = test_file.parent / "snapshots"
-    print(f"DEBUG phacc_file={pytest_homeassistant_custom_component.__file__}")
-    print(f"DEBUG cwd={pathlib.Path.cwd()}")
-    print(f"DEBUG test_file={test_file} exists={test_file.exists()}")
-    print(f"DEBUG snap_dir={snap_dir} exists={snap_dir.exists()}")
-    if snap_dir.exists():
-        print(f"DEBUG contents={list(snap_dir.iterdir())}")
-        f = snap_dir / "test_pysaj.ambr"
-        if f.exists():
-            print(f"DEBUG ambr size={f.stat().st_size}")
+_orig_read_file = AmberDataSerializer.read_file.__func__
+
+
+def _debug_read_file(cls, filepath):
+    import pathlib
+
+    p = pathlib.Path(filepath)
+    result = _orig_read_file(cls, filepath)
+    print(
+        f"DEBUG read_file path={filepath} exists={p.exists()} "
+        f"has_snapshots={result.has_snapshots} names={[s.name for s in result]}",
+        file=sys.stderr,
+    )
+    return result
+
+
+AmberDataSerializer.read_file = classmethod(_debug_read_file)
