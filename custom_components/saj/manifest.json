@@ -13,5 +13,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/sanyatuning/ha-saj/issues",
   "loggers": ["pysaj"],
-  "version": "2023.1.2"
+  "version": "2026.8.1"
 }
