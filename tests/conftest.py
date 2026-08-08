@@ -33,3 +33,21 @@ def remote_fixture():
         inverter.serialnumber = "mock_serial_123"
         inverter_class.return_value = inverter
         yield inverter
+
+
+def pytest_collection_finish(session):
+    """Temporary debug: print resolved snapshot dirname info."""
+    import pathlib
+    import pytest_homeassistant_custom_component
+
+    test_file = pathlib.Path(__file__).parent / "test_pysaj.py"
+    snap_dir = test_file.parent / "snapshots"
+    print(f"DEBUG phacc_file={pytest_homeassistant_custom_component.__file__}")
+    print(f"DEBUG cwd={pathlib.Path.cwd()}")
+    print(f"DEBUG test_file={test_file} exists={test_file.exists()}")
+    print(f"DEBUG snap_dir={snap_dir} exists={snap_dir.exists()}")
+    if snap_dir.exists():
+        print(f"DEBUG contents={list(snap_dir.iterdir())}")
+        f = snap_dir / "test_pysaj.ambr"
+        if f.exists():
+            print(f"DEBUG ambr size={f.stat().st_size}")
