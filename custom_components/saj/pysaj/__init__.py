@@ -9,6 +9,8 @@ from io import StringIO
 
 import aiohttp
 
+from .faults import describe_fault_codes, parse_latest_fault
+
 _LOGGER = logging.getLogger(__name__)
 
 MAPPER_STATES = {
@@ -24,6 +26,7 @@ URL_PATH_ETHERNET = "real_time_data.xml"
 URL_PATH_ETHERNET_INFO = "equipment_data.xml"
 URL_PATH_WIFI = "status/status.php"
 URL_PATH_WIFI_INFO = "info.php"
+URL_PATH_WIFI_LOG = "log.php"
 
 
 class Sensor(object):
@@ -73,6 +76,9 @@ class Sensors(object):
                 Sensor("temp", 20, 32, "/10", "temperature", "°C"),
                 Sensor("state", 22, 34, "", "state"),
                 Sensor("maxPower", -1, -1, "", "today_max_current", "W", True),
+                Sensor("f-grid", -1, 24, "/100", "grid_frequency", "Hz"),
+                Sensor("fault", -1, -1, "", "last_fault"),
+                Sensor("faultTime", -1, -1, "", "last_fault_time"),
             )
         )
 
@@ -136,8 +142,9 @@ class SAJ(object):
                 self.url = "http://{0}:{1}@{2}/".format(
                     self.username, self.password, self.host
                 )
-                self.url_info = self.url + URL_PATH_WIFI_INFO
-                self.url += URL_PATH_WIFI
+            self.url_info = self.url + URL_PATH_WIFI_INFO
+            self.url_log = self.url + URL_PATH_WIFI_LOG
+            self.url += URL_PATH_WIFI
         else:
             self.url_info = self.url + URL_PATH_ETHERNET_INFO
             self.url += URL_PATH_ETHERNET
@@ -236,7 +243,10 @@ class SAJ(object):
                             "Got new value for sensor %s: %s", sen.name, sen.value
                         )
 
-                    return True
+                if self.wifi and "last_fault" in sensors:
+                    await self._read_fault_log(session, sensors)
+
+                return True
         except (
             aiohttp.client_exceptions.ClientConnectorError,
             asyncio.exceptions.TimeoutError,
@@ -272,6 +282,20 @@ class SAJ(object):
                     "No valid XML received from {0} at {1}", self.host, current_url
                 )
             )
+
+    async def _read_fault_log(self, session, sensors):
+        try:
+            async with session.post(self.url_log, data={"p": "1"}) as response:
+                latest = parse_latest_fault(await response.text())
+        except (TimeoutError, aiohttp.ClientError, ValueError) as err:
+            _LOGGER.debug("Cannot read SAJ fault log: %s", err)
+            return
+
+        fault, fault_time = sensors["last_fault"], sensors["last_fault_time"]
+        fault.value, fault_time.value = (
+            (describe_fault_codes(latest[1]), latest[0]) if latest else (None, None)
+        )
+        fault.enabled = fault_time.enabled = True
 
 
 class UnauthorizedException(Exception):

@@ -14,6 +14,9 @@
     'temperature:46.8',
     'state:Normal',
     'today_max_current:2930',
+    'grid_frequency:None',
+    'last_fault:None',
+    'last_fault_time:None',
   ])
 # ---
 # name: test_eth[status2.xml]
@@ -31,6 +34,9 @@
     'temperature:46.8',
     'state:Normal',
     'today_max_current:None',
+    'grid_frequency:49.99',
+    'last_fault:None',
+    'last_fault_time:None',
   ])
 # ---
 # name: test_eth[status3.xml]
@@ -48,6 +54,9 @@
     'temperature:29.8',
     'state:Normal',
     'today_max_current:None',
+    'grid_frequency:49.97',
+    'last_fault:None',
+    'last_fault_time:None',
   ])
 # ---
 # name: test_wifi[0-15020J2012EN02905]
@@ -65,6 +74,9 @@
     'temperature:45.3',
     'state:Normal',
     'today_max_current:None',
+    'grid_frequency:49.98',
+    'last_fault:None',
+    'last_fault_time:None',
   ])
 # ---
 # name: test_wifi[1-21030G1628XXYYYYY]
@@ -82,5 +94,8 @@
     'temperature:41.5',
     'state:Normal',
     'today_max_current:None',
+    'grid_frequency:49.96',
+    'last_fault:None',
+    'last_fault_time:None',
   ])
 # ---

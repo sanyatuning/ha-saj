@@ -1,11 +1,18 @@
 """Tests for pysaj package."""
 
+from datetime import datetime
+
 import pytest
 from aiohttp import web
 from pytest_homeassistant_custom_component.common import load_fixture
 from syrupy import SnapshotAssertion
 
 from custom_components.saj.pysaj import SAJ, Sensors
+from custom_components.saj.pysaj.faults import (
+    decode_fault_codes,
+    describe_fault_codes,
+    parse_latest_fault,
+)
 
 testdata_eth = [
     "status1.xml",
@@ -80,7 +87,53 @@ async def test_wifi(index, serial, aiohttp_server, snapshot: SnapshotAssertion):
         # invalid CSV
         assert enabled_count == 0
     else:
-        assert enabled_count == 9
+        assert enabled_count == 10
         assert [s.name + ":" + str(s.value) for s in sensors] == snapshot
 
     assert saj.serialnumber == serial
+
+
+LOG_PAGE = (
+    "0;2026-12-26 13:43:29,0,0,2048;2026-12-21 15:01:44,0,8388608,0;"
+    "2026-12-21 15:00:39,0,512,8388608"
+)
+
+
+def test_parse_latest_fault():
+    time, codes = parse_latest_fault(LOG_PAGE)
+    assert time == datetime(2026, 12, 26, 13, 43, 29)
+    assert codes == [61]
+    assert parse_latest_fault("n") is None
+    assert decode_fault_codes([0, 512, 8388608]) == [10, 73]
+    assert describe_fault_codes([10, 73]) == (
+        "Code 10: Master Phase1 Voltage Low, Code 73: Slave Phase1 No Grid Error"
+    )
+
+
+@pytest.mark.usefixtures("socket_enabled")
+async def test_wifi_fault_log(aiohttp_server):
+    app = web.Application()
+    info_line = load_fixture("info.csv").split("\n")[0]
+    status_line = load_fixture("status.csv").split("\n")[0]
+
+    async def log_handler(request):
+        assert (await request.post())["p"] == "1"
+        return web.Response(text=LOG_PAGE)
+
+    async def info_handler(request):
+        return web.Response(text=info_line)
+
+    async def status_handler(request):
+        return web.Response(text=status_line)
+
+    app.router.add_get("/info.php", info_handler)
+    app.router.add_get("/status/status.php", status_handler)
+    app.router.add_post("/log.php", log_handler)
+    server = await aiohttp_server(app)
+
+    sensors = Sensors(True)
+    assert await SAJ(f"{server.host}:{server.port}", True).read(sensors)
+
+    assert sensors["grid_frequency"].value == 49.98
+    assert sensors["last_fault"].value == "Code 61: Slave Phase1 Voltage High"
+    assert sensors["last_fault_time"].value == datetime(2026, 12, 26, 13, 43, 29)

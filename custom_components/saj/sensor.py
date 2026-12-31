@@ -20,6 +20,7 @@ from homeassistant.const import (
     CONF_USERNAME,
     UnitOfElectricPotential,
     UnitOfEnergy,
+    UnitOfFrequency,
     UnitOfMass,
     UnitOfPower,
     UnitOfTemperature,
@@ -30,6 +31,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from . import pysaj
 from .const import DEFAULT_NAME, DOMAIN, INVERTER_TYPES
@@ -44,6 +46,7 @@ SAJ_UNIT_MAPPINGS = {
     "kWh": UnitOfEnergy.KILO_WATT_HOUR,
     "W": UnitOfPower.WATT,
     "V": UnitOfElectricPotential.VOLT,
+    "Hz": UnitOfFrequency.HERTZ,
     "°C": UnitOfTemperature.CELSIUS,
 }
 
@@ -101,7 +104,7 @@ class SAJSensor(CoordinatorEntity, SensorEntity):
         self._attr_native_unit_of_measurement = SAJ_UNIT_MAPPINGS[pysaj_sensor.unit]
         self._sensor = pysaj_sensor
 
-        if pysaj_sensor.name in ("current_power", "temperature"):
+        if pysaj_sensor.name in ("current_power", "temperature", "grid_frequency"):
             self._attr_state_class = SensorStateClass.MEASUREMENT
         if pysaj_sensor.name == "total_yield":
             self._attr_state_class = SensorStateClass.TOTAL
@@ -120,6 +123,8 @@ class SAJSensor(CoordinatorEntity, SensorEntity):
     @property
     def native_value(self):
         """Return the state of the sensor."""
+        if self._sensor.name == "last_fault_time" and self._sensor.value:
+            return self._sensor.value.replace(tzinfo=dt_util.get_default_time_zone())
         return self._sensor.value
 
     @property
@@ -141,6 +146,10 @@ class SAJSensor(CoordinatorEntity, SensorEntity):
     @property
     def device_class(self):
         """Return the device class the sensor belongs to."""
+        if self._sensor.name == "last_fault_time":
+            return SensorDeviceClass.TIMESTAMP
+        if self.native_unit_of_measurement == UnitOfFrequency.HERTZ:
+            return SensorDeviceClass.FREQUENCY
         if self.native_unit_of_measurement == UnitOfPower.WATT:
             return SensorDeviceClass.POWER
         if self.native_unit_of_measurement == UnitOfEnergy.KILO_WATT_HOUR:
